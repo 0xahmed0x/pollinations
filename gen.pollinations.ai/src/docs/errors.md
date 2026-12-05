@@ -55,3 +55,22 @@ If your client or proxy times out, send the exact same request again. Keep the e
 The generation continues after the connection closes. The retry waits for the generation already in progress or receives the completed cached result, instead of starting another generation. Only the generation is billed; retries and cache hits are not.
 
 This applies to cache-backed, non-streaming text, embedding, image, video, 3D, audio, and transcription requests, including the OpenAI-compatible endpoints. Streaming text and uncached endpoints run independently.
+
+### Model lists
+
+Set `model` to a comma-separated list of up to four models of the same category. They are tried in order until one answers, and the `x-model-used` response header names that model. Each model has its own price. Earlier failed attempts are free; only the last model tried can be charged. Repeat a model (`a,a`) to retry it.
+
+- **Next model:** the provider fails (5xx, 401, 402, 403, 404, 408, 429, network error or timeout), your balance, key budget, concurrency limit or the model's Pollinations rate limit doesn't allow it, or your key may not use it.
+- **Stop:** the provider rejects the input (other 4xx, such as `400` or `422`, or content policy), the settings don't fit the model (for example image size or voice), or output has started streaming. The last model's error is returned. When no model could run, the first refusal among the models your key may use is returned, such as `402` or `429`; `403` when your key may use none of them.
+
+More than four models, an unknown model, mixed categories or a model that doesn't support the endpoint return `400`. A list replaces each model's own backup providers. Realtime accepts one model only. List responses are cached only for the same key or user.
+
+```bash
+curl 'https://gen.pollinations.ai/image/a%20red%20fox?model=black-forest-labs/flux.1-schnell,tongyi-mai/z-image-turbo' \
+  -H "Authorization: Bearer $POLLINATIONS_API_KEY" -o fox.jpg
+
+curl https://gen.pollinations.ai/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $POLLINATIONS_API_KEY" \
+  -d '{"model": "openai/gpt-5.4-nano,deepseek/deepseek-v4.1-flash", "messages": [{"role": "user", "content": "Say hello."}]}'
+```
